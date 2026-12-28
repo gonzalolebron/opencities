@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { nameInFacts } from "../../packages/opencities/src/builder/tour.mjs";
-import { cell, checks, contributed, must, pictures, placeAt, REPO, run, withSite } from "./pull-request.mjs";
+import { cell, checks, clear, contributed, missing, must, pictures, placeAt, REPO, run, tooSlow, withSite } from "./pull-request.mjs";
 
 const root = resolve(import.meta.dirname, "../.."), id = process.argv[2]?.replace(/^places\/|\/$/g, "");
 if (!/^[a-z]{2}\/[a-z0-9-]+$/.test(id ?? "") || !existsSync(join(root, "places", id, "place.json"))) { console.error("Name a place that you have built, such as: npm run ready -- us/portland"); process.exit(1); }
@@ -21,6 +21,8 @@ if (named.length) console.log(`✓ added the missing name of ${named.join(", ")}
 const author = (await run("gh", ["api", "user", "--jq", ".login"], at)), names = await run("npm", ["run", "-s", "languages", "--", `places/${id}`], at);
 console.log(names.ok ? "✓ names in every language" : `! Names couldn't be read. Try again later: npm run languages -- places/${id}`);
 
+// The pictures of the last run show the place as it was then.
+clear(out);
 const results = await checks(root, [id], { BASE: main, ...(author.ok && { AUTHOR: author.said }) }), place = placeAt(root, id), landmarks = place.landmarks ?? [];
 /** @type {{ ok: boolean, out: string } | undefined} */
 let speed;
@@ -75,12 +77,14 @@ ${results.map((r) => `- [${r.ok ? "x" : " "}] ${r.name}`).join("\n")}
 - [ ] I opened every source and found the number there
 - [ ] Nothing was copied or traced from Google, Apple, Bing, Yelp or Tripadvisor
 `);
-const failed = results.filter((r) => !r.ok), missing = shots.filter((s) => s.problem);
+const failed = results.filter((r) => !r.ok), lacks = missing(shots, landmarks, true, out), hint = tooSlow(lacks);
 for (const r of failed) console.log(`\n✗ ${r.name}\n${r.out.split("\n").slice(-25).join("\n")}`);
 if (speed && !speed.ok) console.log(`\n✗ speed\n${speed.out}`);
 const notes = results[0].out.split("\n").filter((l) => /^ {4}(!|An idea)/.test(l));
 if (notes.length && results[0].ok) console.log(`\nWorth a look:\n${notes.join("\n")}`);
-for (const s of missing) console.log(`! No picture of ${s.name}: ${s.problem}`);
-const done = !failed.length && speed?.ok && !missing.length;
-console.log(`\n${done ? "Ready. Take the tour once yourself, then open the pull request." : "Not ready yet. Fix the lines above and run it again."}\nPictures and description: ${out}`);
-process.exitCode = done ? 0 : 1;
+for (const s of lacks) console.log(`! No picture of ${s.name}: ${s.problem}`);
+if (hint) console.log(`\n${hint}`);
+const rest = !failed.length && speed?.ok, done = rest && !lacks.length;
+console.log(`\n${done ? "Ready. Take the tour once yourself, then open the pull request." : rest && hint ? "Everything else is ready. Only the pictures are missing." : "Not ready yet. Fix the lines above and run it again."}\nPictures and description: ${out}`);
+// Ends here and now, because what is left of a browser that hung can keep the command waiting forever.
+process.exit(done ? 0 : 1);

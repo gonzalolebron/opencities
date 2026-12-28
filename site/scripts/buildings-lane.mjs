@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { cell, gently, mainRemote, mustGently, must, pictures, pool, REPO, run, withSite } from "./pull-request.mjs";
+import { cell, gently, mainRemote, mustGently, must, pictures, pool, REPO, REVIEW, run, withSite } from "./pull-request.mjs";
 
 const BUILDING = /^places\/([a-z]{2}\/[a-z0-9-]+)\/buildings\/[a-z]\d+\.json$/;
 /** The buildings in the output of `git diff --raw -z`, or null if anything else changes: another file, a deleted one, a link or a program. */
@@ -70,9 +70,10 @@ export async function reviewBuildings(root, pulls) {
     const shots = {}, places = [...new Set(good.flatMap((g) => g.works.map((w) => w.place)))];
     if (places.length) try {
       await withSite(tree, places[0], async (site) => {
+        const until = Date.now() + REVIEW;
         for (const p of places) {
           const works = good.flatMap((g) => g.works).filter((w) => w.place === p), folder = p.replace("/", "-");
-          for (const [i, s] of (await pictures(site, p, works, join(out, folder), { opening: false, around: true })).entries()) shots[works[i].file] = { ...s, folder };
+          for (const [i, s] of (await pictures(site, p, works, join(out, folder), { opening: false, around: true, until })).entries()) shots[works[i].file] = { ...s, folder };
         }
       });
     } catch (e) { console.log(`! No pictures: ${e.message.split("\n")[0]}`); }
@@ -99,7 +100,7 @@ ${shown(w)}
 ${bad.length ? `## Not ready\n\n${bad.map((b) => `- #${b.number} ${cell(b.title)}: ${cell(b.why)}`).join("\n")}\n` : ""}`);
     const noted = good.flatMap((g) => g.works).filter((w) => w.closed.length), blank = good.flatMap((g) => g.works).filter((w) => !shots[w.file]?.file);
     for (const w of noted) console.log(`! ${w.name} links to a closed map or site: ${w.closed.join(" ")}`);
-    for (const w of blank) console.log(`! No picture of ${w.name}`);
+    for (const w of blank) console.log(`! No picture of ${w.name}: ${shots[w.file]?.problem ?? "It was never taken"}`);
     console.log(`\n${good.length} passed, ${bad.length} not. Report: ${file}`);
     if (good.length) console.log(`If main moves before you merge, check again only if this prints something:\n  git diff --name-only ${main.slice(0, 8)} ${remote}/main -- packages site package-lock.json ${places.map((p) => `places/${p}`).join(" ")}`);
     return !bad.length && !noted.length && !blank.length;

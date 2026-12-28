@@ -1,0 +1,11 @@
+# Lessons from Tiruvalla
+
+- **Search with the map's spelling.** "Tiruvalla, Kerala" found a road, because OpenStreetMap spells the town "Thiruvalla". Check that the builder found the town itself, then set the usual name with `--name`.
+- **A Kerala temple is much more than its sanctum.** From the outlines alone, the first draft of Sreevallabha Temple had plain hipped roofs everywhere. Photos showed two roofs one above the other with gables on three sides, a plain gabled porch and a gilded flagmast, 14 m tall, that no map has. Compare with a photo from the same side before calling a model done.
+- **A published height can mean something else.** The temple's granite pillar is said to be about 50 ft long. Measured against the people in the photos, the figure on top sits at about 13.5 m, so part of the pillar may be below the ground. The model follows the photos.
+- **Ground heights for the whole town flatten a small hill.** Kaviyoor's temple stands about 3 m above its road, up a wide flight of steps. The town's ground has less than 1 m of that. The model brings its own hilltop, with `terrainFit`, so its steps start at the road.
+- **Look at the satellite's outlines before you guess a plan.** OpenStreetMap has nothing inside Kaviyoor's compound, but Overture Maps has an outline of nearly every hall. They corrected a plan that was first drawn from photos alone, and they had to be left out in the city file, because their plain blocks stood in the model.
+- **Leave what nobody shows plain.** No open photo shows the two sanctums, so one is a plain round block on its outline, and the other, which has no outline, is left out. An invented roof would look as sure as a measured one.
+- **Leave out private homes.** OpenStreetMap names dozens of houses here after their families. Their map ids are in `private` in `place.json`.
+- **Let people into a compound.** A roof stops walkers, also one on pillars. The open hall right behind the east gate closed the whole yard until it got a wide passage in `gates`. The wall needs the same passage, because its outline covers the yard and every roof in it counts for it too. Two passages that cross catch people in the corner, so use one wide one.
+- **After a rebuild,** run `node site/scripts/art/tiruvalla.mjs`, then set the short names of the landmarks again, because the map has its own.

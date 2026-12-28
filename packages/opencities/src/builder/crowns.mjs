@@ -63,8 +63,8 @@ export function peaksIn(data, tile, woods = false) {
   return peaks;
 }
 
-/** Only the 512-pixel tiles that intersect the map, and only at the finest resolution. */
-async function crownsIn([s, w, n, e], names) {
+/** Only the 512-pixel tiles that intersect the map, and only at the finest resolution. The names are Bing's quadkeys at zoom 10. */
+export async function crownsIn([s, w, n, e], names) {
   const jobs = [];
   for (const name of names) {
     const read = (from, length) => getBytes(`${BASE}/${name}.tif`, { range: [from, length], timeout: 75_000 });

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import importlib.util
 import io
@@ -87,4 +88,19 @@ class TestHandover(unittest.TestCase):
                     publisher.publish(path, "owner/timings", "test")
                 self.assertTrue(path.exists())
                 publisher.publish(path, "owner/timings", "test")
+                self.assertFalse(path.exists())
+
+    def test_picture_precedes_report_and_failed_upload_keeps_both_for_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "123-1.json"
+            picture = b"RIFF\x08\0\0\0WEBPtest"
+            path.write_text(json.dumps(dict(run=123, attempt=1, picture=base64.b64encode(picture).decode())))
+            with patch.object(publisher, "upload", side_effect=OSError) as upload:
+                with self.assertRaises(OSError):
+                    publisher.publish(path, "owner/timings", "test")
+                upload.assert_called_once_with("123-1.webp", picture, "owner/timings", "test")
+            with patch.object(publisher, "upload") as upload:
+                publisher.publish(path, "owner/timings", "test")
+                self.assertEqual([c.args[0] for c in upload.call_args_list], ["123-1.webp", "123-1.json"])
+                self.assertIs(json.loads(upload.call_args_list[1].args[1])["picture"], True)
                 self.assertFalse(path.exists())

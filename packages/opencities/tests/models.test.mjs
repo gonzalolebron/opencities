@@ -221,6 +221,14 @@ test("a road that the map leaves flat on the water is raised onto a wharf", () =
   assert.ok(solve([{ road: { ...road, raised: undefined } }])(300, 0) < 0.1, "only when the model asks for it");
 });
 
+test("a measured path may have a width of its own", async () => {
+  const { measuredPaths } = await import("../src/builder/records.mjs"), munnar = [10.112, 77.085], tags = { highway: "primary", bridge: "yes" }, geometry = [{ lat: 10.10678, lon: 77.12333 }, { lat: 10.10578, lon: 77.12461 }];
+  const dam = { type: "way", id: 289022441, tags, geometry }, street = { type: "way", id: 1, tags, geometry };
+  measuredPaths(munnar, [dam, street]);
+  assert.equal(dam.tags.across, 7);
+  assert.equal(street.tags, tags);
+});
+
 test("a street follows the deck that a model measured, also where the map would leave it in the river", () => {
   const p = project([54.776, -1.578]), way = (points, tags = {}) => ({ type: "way", tags: { highway: "pedestrian", ...tags }, nodes: points.map(String), geometry: points.map(([x, y]) => p.from([x * 2, y * 2])) });
   // The banks are as high as the deck, and the ground between them drops 10 m to the water.

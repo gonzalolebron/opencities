@@ -18,6 +18,7 @@ import { HACHIJO, HACHIJO_PHOTO, hachijoPhoto } from "./hachijo.mjs";
 import { SAINT_MARTIN, SAINT_MARTIN_PHOTO, saintMartinPhoto } from "./saintmartin.mjs";
 import { getBytes } from "./net.mjs";
 import { MILFORD, milfordPhoto, PHOTO } from "./newzealand.mjs";
+import { MUNNAR, MUNNAR_PHOTO, munnarPhoto } from "./munnar.mjs";
 import { NRW_PHOTO, nrwPaths } from "./nrw.mjs";
 import { DUTCH_PHOTO } from "./netherlands.mjs";
 import { PRAGUE_PHOTO } from "./prague.mjs";
@@ -168,6 +169,8 @@ export const PHOTOS = {
   // Only around Las Vegas, where the survey's photo was taken through haze. Its darkest shade reads 62, 76 and 86 in red, green and blue, and its white roofs about 219 in all three.
   // Taking most of that veil off again brings the desert's own color back. `sharp` keeps more detail in the widest photo, because the streets of houses reach the edge.
   vegas: { country: "us", area: [35.9, -115.42, 36.36, -114.88], leaves: true, sharp: true, read: async (box, size) => clearHaze(await getBytes(PHOTOS.us.at(box, size), { timeout: 90_000 }), [50, 64, 75], 219), get source() { return PHOTOS.us.source; } },
+  // Only around Munnar, whose tea estates and forest no open photo shows in more detail. The satellite's own light stays, because evening it out turns dark forest gray.
+  munnar: { country: "in", area: MUNNAR, snowy: true, fine: true, read: munnarPhoto, source: MUNNAR_PHOTO },
   // Only around Dallas, where the photo above was taken in a drought.
   dallas: { country: "us", area: DALLAS, leaves: true, read: (box, size) => dallasPhoto(box, size, { space: satellite(DALLAS_DAY, { range: "1000,6000", gamma: 1, bands: ["B08", "B04", "B03"] }), air: PHOTOS.us.at }), source: DALLAS_PHOTO },
   // `year` picks an older photo, because the newest may show a building site or a passing event.
@@ -304,6 +307,12 @@ export const PHOTOS = {
     area: [31.55, -8.09, 31.7, -7.9],
     at: satellite(["S2C_MSIL2A_20260316T110821_R137_T29SNR_20260316T143717"], { range: "1000,5000", gamma: 1.6 }),
     source: { name: "Contains modified Copernicus Sentinel data 2026", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
+  },
+  // Only around Kalpetta in Wayanad, for the tea estates, the forests and the grass on Chembra Peak. December 27, 2023 had no clouds, and the hills were green after the monsoon. Read places/in/wayanad/LESSONS.md before choosing a newer day.
+  wayanad: {
+    country: "in", area: [11.49, 76.0, 11.68, 76.19], roads: { strength: 1 },
+    at: satellite(["S2B_MSIL2A_20231227T052229_R062_T43PFN_20231227T091447", "S2B_MSIL2A_20231227T052229_R062_T43PFP_20231227T091307", "S2B_MSIL2A_20231227T052229_R062_T43PEN_20231227T091305", "S2B_MSIL2A_20231227T052229_R062_T43PEP_20231227T091449"], { range: "1000,4000", gamma: 1.6 }),
+    source: { name: "Contains modified Copernicus Sentinel data 2023", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
   },
   // Only around Exmoor. June 23, 2020 had no clouds, the fields were green and the heather was dark. In a dry August the fields are brown.
   exmoor: {

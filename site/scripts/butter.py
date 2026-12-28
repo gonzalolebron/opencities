@@ -171,7 +171,7 @@ def sandbox(folder, probe=False):
     with tempfile.TemporaryFile() as out:
         subprocess.run(args, check=True, timeout=180 if probe else 7200, stdin=subprocess.DEVNULL,
                        env={"PATH": "/usr/bin"}, stdout=out)
-        require(0 < out.tell() <= 65536, "invalid report size")
+        require(0 < out.tell() <= 416 * 1024, "invalid report size")
         out.seek(0)
         return json.load(out)
 
@@ -189,12 +189,13 @@ def measure(state, key, number, identity, builds):
             unpack(archive, folder / side, dict(identity, side=side))
             archive.unlink()
         governors = quiet()
-        result = sandbox(folder)
+        measured = sandbox(folder)
         if quiet() != governors:
             raise Busy("governor changed")
-        report = dict(identity, pr=number, cores="4-7", governors=governors, result=result)
+        report = dict(identity, pr=number, cores="4-7", governors=governors,
+                      result=measured["result"], picture=measured["picture"])
         data = json.dumps(report, separators=(",", ":"), allow_nan=False)
-        require(len(data) <= 65536, "large report")
+        require(len(data) <= 416 * 1024, "large report")
         output = folder / "report"
         output.write_text(data)
         output.chmod(0o640)

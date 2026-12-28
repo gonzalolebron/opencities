@@ -12,17 +12,34 @@ import urllib.request
 
 
 def publish(path, repo, token):
+    limit = 416 * 1024
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= 65536:
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or not 0 < info.st_size <= limit:
             raise ValueError("Not a plain report")
-        raw = stream.read(65537)
+        raw = stream.read(limit + 1)
     report = json.loads(raw)
-    if len(raw) > 65536 or path.name != f'{report["run"]}-{report["attempt"]}.json':
+    if len(raw) > limit or path.name != f'{report["run"]}-{report["attempt"]}.json':
         raise ValueError("Wrong run")
-    url = f"https://api.github.com/repos/{repo}/contents/{path.name}"
-    payload = {"message": "Record " + path.name, "content": base64.b64encode(raw).decode(), "branch": "main"}
+    if "picture" in report:
+        picture = base64.b64decode(report["picture"], validate=True)
+        if not 12 < len(picture) <= 256 * 1024 or picture[:4] != b"RIFF" or picture[8:12] != b"WEBP":
+            raise ValueError("Invalid contact sheet")
+        report["picture"] = True
+        raw = json.dumps(report, separators=(",", ":"), allow_nan=False).encode()
+    if len(raw) > 65536:
+        raise ValueError("Oversized report")
+    # The JSON is the ready marker. Retain the whole envelope locally until both uploads succeed.
+    if "picture" in report:
+        upload(path.with_suffix(".webp").name, picture, repo, token)
+    upload(path.name, raw, repo, token)
+    path.unlink()
+
+
+def upload(name, raw, repo, token):
+    url = f"https://api.github.com/repos/{repo}/contents/{name}"
+    payload = {"message": "Record " + name, "content": base64.b64encode(raw).decode(), "branch": "main"}
     req = urllib.request.Request(url, method="PUT", data=json.dumps(payload).encode())
     req.add_unredirected_header("Authorization", "Bearer " + token)
     req.add_header("Content-Type", "application/json")
@@ -36,9 +53,8 @@ def publish(path, repo, token):
         read = urllib.request.Request(url + "?ref=main", headers={"Accept": "application/vnd.github.raw+json"})
         read.add_unredirected_header("Authorization", "Bearer " + token)
         with urllib.request.urlopen(read, timeout=30) as response:
-            if response.read(65537) != raw:
+            if response.read(len(raw) + 1) != raw:
                 raise ValueError("Different remote result")
-    path.unlink()
 
 
 if __name__ == "__main__":

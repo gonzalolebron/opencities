@@ -142,6 +142,12 @@
       "license": "MIT",
       "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/barcelona.mjs",
       "used": "Shape of Casa Milà"
+    },
+    {
+      "name": "enmarc4",
+      "license": "MIT",
+      "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/poble-sec.mjs",
+      "used": "El Molino, Plaça de la Bella Dorita and the steps on Carrer de Salvà"
     }
   ],
   "view": {

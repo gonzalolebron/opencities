@@ -76,7 +76,7 @@ versions against the reviewed lockfile first. Keep `/opt/oc` root-owned and read
 
 ```sh
 sudo install -d /opt/oc/site/scripts
-sudo install -m 0644 site/scripts/{butter.py,butter.mjs,butter-probe.mjs,butter-result.mjs,publish-butter.py,frames.mjs,frame-{sandbox,stats,proof}.mjs} /opt/oc/site/scripts/
+sudo install -m 0644 site/scripts/{butter.py,butter.mjs,butter-probe.mjs,butter-result.mjs,gpu-state.mjs,publish-butter.py,frames.mjs,frame-{sandbox,stats,proof}.mjs} /opt/oc/site/scripts/
 sudo npm install --prefix /opt/oc --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.65.1 sharp@0.35.6
 sudo systemctl daemon-reload
 sudo squid -k parse -f /etc/oc-squid.conf
@@ -122,9 +122,10 @@ permissions → Contents → Read and write**. Keep only the automatic metadata 
 besides that. Generate it and store it only in the publisher's root-owned file. Rotate before
 expiry. After transfer use the new owner, issue a new token and update both settings.
 
-For artifact downloads use a **different** credential: ask the upstream owner for a fine-grained
-token scoped only to `william-wei-zhu/opencities`, with Actions, Pull requests and Contents
-**read only**. Set an expiry and rotate before it. Do not use an hour-long installation token
+For artifact downloads use a **different** fine-grained token. Select your own account as
+resource owner, **Public repositories (read-only)** and no additional permissions. This works
+for public upstream artifacts even when you don't own the repository. Verify the download
+below. Set an expiry and rotate before it. Do not use an hour-long installation token
 in a static file. Set upstream Settings → Secrets and variables → Actions → Variables →
 `BUTTER_RESULTS` to `andyszy/opencities-timings` only after validation. No upstream credential goes to the publisher. Use
 `sudoedit /etc/oc-read.env /etc/oc-publish.env` after creating the files below. Put `GH_TOKEN=...`
@@ -196,16 +197,24 @@ sudo systemd-run --wait --pipe -p User=oc-timing -p EnvironmentFile=/etc/oc-read
   'import runpy,urllib.request as u,os; b=runpy.run_path("/opt/oc/site/scripts/butter.py"); r=u.Request(b["API"]+"/actions/artifacts/ARTIFACT_ID/zip"); r.add_unredirected_header("Authorization","Bearer "+os.environ["GH_TOKEN"]); assert u.build_opener(b["Download"]).open(r,timeout=30).read(1)==b"P"'
 ```
 
-Only after all checks pass:
+With the timers off, validate an open pull request end to end in a dry run. Check an
+identical pair, a planted slowdown, a stall, low GPU state and an interrupted upload.
+Quarantine old outbox entries without GPU samples before switching versions. Only after
+all checks pass:
 
 ```sh
 sudo systemctl enable --now oc-timing.timer oc-publish.timer
 ```
 
-The publisher creates `RUN-ATTEMPT.json` once. Upstream's main-only reporter fetches it
-without credentials, rechecks the open PR, workflow, commits, measurements and bounds, then
-updates one comment and `OpenCities / butter`. Do not make that status required. Offline or
-stale means no new status. See `journalctl -u oc-timing -u oc-publish`; after a bad build,
+The publisher creates `RUN-ATTEMPT.webp` (opening views, at most 256 KiB) before
+`RUN-ATTEMPT.json` (at most 64 KiB). The JSON signals that both are ready. Upstream's
+main-only reporter resolves the revision through GitHub's API, downloads the pinned
+files without credentials, rechecks the open PR,
+workflow, commits, measurements and bounds, then updates one advisory comment. It never
+writes a commit status. Offline or stale means no new comment. A visit over twice its
+seven-visit median on any measure, or six one-second samples with `util1 >= 95` and
+`pstate <= 3` in one visit, invalidates the whole comparison. Missing GPU readings
+stop the measurement. See `journalctl -u oc-timing -u oc-publish`; after a bad build,
 rerun **all** Frames jobs for a new attempt. After an uncertain PUT compare the remote and
 queued bytes before removing the matching local file. Stop with
 `sudo systemctl disable --now oc-timing.timer oc-publish.timer` and

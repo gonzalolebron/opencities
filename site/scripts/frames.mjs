@@ -168,7 +168,8 @@ async function visit(browser, site, place) {
   return result;
 }
 
-export async function measure(places, capture) {
+/** `watch` runs each visit that counts and may add to its result. The butter worker uses it to sample the graphics chip. */
+export async function measure(places, capture, watch) {
   if (!places.length || ![runs, STEPS].every((n) => Number.isInteger(n) && n > 0) || !(visitSeconds > 0)) throw Error("Give a place and positive RUNS, STEPS and VISIT_SECONDS.");
   const odd = places.find((place) => !/^[a-z]{2}\/[a-z0-9-]+$/.test(place));
   if (odd) throw Error(`Not a place: ${odd}`);
@@ -192,7 +193,8 @@ export async function measure(places, capture) {
         // a b, then b a, so neither side always goes first on a computer that is warming up.
         const order = run % 2 ? [...sides.keys()].reverse() : [...sides.keys()];
         for (const i of order) {
-          const v = await within(visit(browser, `http://127.0.0.1:${servers[i].address().port}`, place), visitSeconds * 1000, `${place} ${sides[i][0]}`);
+          const go = () => within(visit(browser, `http://127.0.0.1:${servers[i].address().port}`, place), visitSeconds * 1000, `${place} ${sides[i][0]}`);
+          const v = await (watch && run >= 0 ? watch(go) : go());
           if (run >= 0) seen[sides[i][0]].push(v);
           if (!countsOnly) console.error(place, sides[i][0], run + 1, Math.round(v.opens), Object.values(v.parts).map((p) => round(middle(p.times))));
         }

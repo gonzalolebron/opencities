@@ -145,6 +145,7 @@ export async function proof(browser, sites, place, options = {}) {
   const a = await visit(browser, base, place, CALIBRATION, options.open);
   const control = await visit(browser, base, place, 1, options.open);
   const b = await visit(browser, head, place, 1, options.open);
+  await options.preview?.(a.shots[0][0].data, b.shots[0][0].data);
   const views = VIEWS.map(([name], v) => {
     const first = a.shots[v][0], { mask, max, size } = calibrate(a.shots[v].map((s) => s.data));
     const score = (s) => ({ raw: differ(first.data, s.data), masked: differ(first.data, s.data, mask) });

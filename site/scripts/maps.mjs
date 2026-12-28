@@ -14,6 +14,8 @@ const LARGE = /^(squares\/.+|near\/.+|scene\.json|street\.json|furniture\.json|s
 export const isLarge = (name) => LARGE.test(name);
 const TYPES = { ".json": "application/json", ".webp": "image/webp", ".bin": "application/octet-stream" };
 const AT_ONCE = 32, TRIES = 4;
+/** How many places are looked up on R2 at the same time. */
+const PLACES = 16;
 
 /** A place's large files, and a folder named after what is in them, so a file there never changes. */
 export function largeFiles(folder) {
@@ -23,9 +25,9 @@ export function largeFiles(folder) {
   return { names, made: hash.digest("hex").slice(0, 16) };
 }
 
-async function each(list, work) {
+async function each(list, work, most = AT_ONCE) {
   const rest = [...list];
-  await Promise.all(Array.from({ length: Math.min(AT_ONCE, rest.length) }, async () => { while (rest.length) await work(rest.shift()); }));
+  await Promise.all(Array.from({ length: Math.min(most, rest.length) }, async () => { while (rest.length) await work(rest.shift()); }));
 }
 
 /** The bucket, for whoever has its key. */
@@ -52,12 +54,21 @@ export async function sendMaps(to, ids, env = process.env, say = console.log) {
   if (!env.MAPS_URL) return;
   const url = env.MAPS_URL.replace(/\/$/, ""), bucket = bucketOf(env), used = [], left = [];
   let sent = 0;
-  for (const id of ids) {
-    const folder = join(to, id), { names, made } = largeFiles(folder), at = `${id}/${made}`;
+  // Asking R2 takes far longer than reading the files, so many places are looked up at once. What is new is then sent one place at a time.
+  const found = new Map();
+  await each(ids, async (id) => {
+    const { names, made } = largeFiles(join(to, id)), at = `${id}/${made}`;
     try {
       // `done` is written last, so a folder that was only half sent is never used.
       // Without the key, as in a preview, a place uses R2 only if its files are already there.
       const there = bucket ? await bucket.has(`${at}/done`) : (await fetch(`${url}/${at}/done`, { method: "HEAD", signal: AbortSignal.timeout(10_000) })).ok;
+      found.set(id, { names, at, there });
+    } catch (error) { found.set(id, { names, at, error }); }
+  }, PLACES);
+  for (const id of ids) {
+    const folder = join(to, id), { names, at, there, error: failed } = found.get(id);
+    try {
+      if (failed) throw failed;
       if (!there) {
         if (!bucket) { left.push(id); continue; }
         await each(names, (name) => bucket.put(`${at}/${name}`, readFileSync(join(folder, name)), TYPES[extname(name)] ?? "application/octet-stream"));

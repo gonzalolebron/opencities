@@ -57,6 +57,17 @@ test("a place that can't be sent stays on the site", () => around(async ({ to, m
   assert.match(said[0], /aa\/two keeps its large files/);
 }, { fail: (method, key) => method === "PUT" && key.startsWith("aa/two") && key.endsWith("trees.bin") ? 403 : 0 }));
 
+test("a place that can't be looked up stays on the site, and the others still move", () => around(async ({ store, to, make, env }) => {
+  const said = [], ids = Array.from({ length: 20 }, (_, n) => `aa/n${n}`); for (const id of ids) make(id, { ...FILES, "trees.bin": id });
+  await sendMaps(to, ids, { ...env, MAPS_ONLY: "1" }, (s) => said.push(s));
+  assert.equal(read(join(to, "aa/n7/place.json")).files, undefined);
+  assert.ok(existsSync(join(to, "aa/n7/scene.json")));
+  for (const id of ids.filter((id) => id !== "aa/n7")) assert.ok(read(join(to, id, "place.json")).files.includes(`/${id}/`), id);
+  assert.match(said.at(-1), /^19 places use R2, 19 of them new or changed. 1 stay/);
+  const [list] = readdirSync(join(store, "builds"));
+  assert.deepEqual(read(join(store, "builds", list)).map((at) => at.split("/").slice(0, 2).join("/")), ids.filter((id) => id !== "aa/n7"), "the list keeps the order of the places");
+}, { fail: (method, key) => method === "HEAD" && key.startsWith("aa/n7/") ? 403 : 0 }));
+
 test("cleaning up keeps every folder that a recent version uses", () => around(async ({ store, to, make, env }) => {
   const quiet = () => {}, old = new Date(Date.now() - 40 * 86400_000), folder = () => readdirSync(join(store, "aa/one"));
   const age = (dir) => { for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) if (f.isFile()) utimesSync(join(f.parentPath, f.name), old, old); };
